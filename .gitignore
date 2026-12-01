@@ -3,3 +3,6 @@
 .kotlin/
 build
 local.properties
+
+# Advent of Code session cookie for ./gradlew newDay
+.aoc-session

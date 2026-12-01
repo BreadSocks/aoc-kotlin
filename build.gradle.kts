@@ -2,6 +2,8 @@ plugins {
     kotlin("jvm") version "2.1.0"
 }
 
+apply(from = "gradle/aoc.gradle.kts")
+
 sourceSets {
     main {
         kotlin.srcDir("src/main/kotlin")
@@ -21,5 +23,6 @@ tasks {
 }
 
 dependencies {
-    implementation("org.junit.jupiter:junit-jupiter:5.11.3")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
