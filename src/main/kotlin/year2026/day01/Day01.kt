@@ -6,10 +6,10 @@ import readInput
 class Day01(filePath: String) {
 
     private val input = readInput(filePath).map { it.toInt() }
-    private val entries = input.groupBy { it }
-        .toSortedMap()
+    private val entries = input.groupingBy { it }
+        .eachCount()
         .entries
-        .sortedBy { it.value.count() }
+        .sortedBy { it.value }
 
     fun part1(): Long {
         return entries
