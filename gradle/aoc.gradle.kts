@@ -3,13 +3,15 @@
 //   ./gradlew newDay                      -> today's puzzle (US Eastern time, December only)
 //   ./gradlew newDay -Pyear=2026 -Pday=1  -> a specific puzzle
 //
-// Creates src/main/kotlin/yearYYYY/dayNN/{DayNN.kt, example.txt, input.txt}
+// Creates src/main/kotlin/yearYYYY/dayNN/{DayNN.kt, example1.txt, example2.txt, ..., input.txt}
 // and src/test/kotlin/yearYYYY/dayNN/DayNNTest.kt. Existing non-empty files are never overwritten,
 // so rerunning it later fills in anything that couldn't be downloaded the first time.
 //
 // input.txt is downloaded with the session cookie from the gitignored `.aoc-session` file
 // in the project root (the value of the `session` cookie on adventofcode.com).
-// example.txt is a best guess: the first code block on the puzzle page.
+// exampleN.txt is a best guess: one file per <pre><code> block on the puzzle page, in page order.
+// Part 2's examples only appear once Part 1 is solved, so rerun newDay then: existing files are kept
+// and the new blocks are added as the next numbers.
 
 import java.net.URI
 import java.net.http.HttpClient
@@ -78,48 +80,66 @@ tasks.register("newDay") {
             |""".trimMargin()
         }
 
-        writeIfMissing(testDir.resolve("${className}Test.kt")) {
-            """
-            |package $pkg
-            |
-            |import org.junit.jupiter.api.Assertions
-            |import org.junit.jupiter.api.Disabled
-            |import org.junit.jupiter.api.Test
-            |
-            |class ${className}Test {
-            |
-            |    val dayWithExamples by lazy { $className("year$year/day$dd/example") }
-            |    val dayWithInput by lazy { $className("year$year/day$dd/input") }
-            |
-            |    @Test
-            |    fun part1Example() {
-            |        Assertions.assertEquals(0, dayWithExamples.part1())
-            |    }
-            |
-            |    @Test
-            |    fun part2Example() {
-            |        Assertions.assertEquals(0, dayWithExamples.part2())
-            |    }
-            |
-            |    @Test
-            |    @Disabled("Fill in the answer, then remove @Disabled")
-            |    fun part1() {
-            |        Assertions.assertEquals(0, dayWithInput.part1())
-            |    }
-            |
-            |    @Test
-            |    @Disabled("Fill in the answer, then remove @Disabled")
-            |    fun part2() {
-            |        Assertions.assertEquals(0, dayWithInput.part2())
-            |    }
-            |}
-            |""".trimMargin()
+        // One test per example file, in the style of the hand-written days: every example gets a
+        // part1ExampleN test (assert 0 for now), plus one part2 example test on example1 to rename.
+        // Delete or move tests to part2 once you know which examples belong to which part.
+        fun writeTest() {
+            val count = generateSequence(1) { it + 1 }
+                .takeWhile { mainDir.resolve("example$it.txt").exists() }
+                .count()
+                .coerceAtLeast(1)
+            val vals = (1..count).joinToString("\n") {
+                "    val dayWithExample$it by lazy { $className(\"year$year/day$dd/example$it\") }"
+            }
+            val tests = (1..count).joinToString("\n") {
+                """
+                |    @Test
+                |    fun part1Example$it() {
+                |        Assertions.assertEquals(0, dayWithExample$it.part1())
+                |    }
+                |""".trimMargin()
+            }
+            writeIfMissing(testDir.resolve("${className}Test.kt")) {
+                """
+                |package $pkg
+                |
+                |import org.junit.jupiter.api.Assertions
+                |import org.junit.jupiter.api.Disabled
+                |import org.junit.jupiter.api.Test
+                |
+                |class ${className}Test {
+                |
+                |VALS
+                |
+                |    val dayWithInput by lazy { $className("year$year/day$dd/input") }
+                |
+                |TESTS
+                |    @Test
+                |    fun part2Example1() {
+                |        Assertions.assertEquals(0, dayWithExample1.part2())
+                |    }
+                |
+                |    @Test
+                |    @Disabled("Fill in the answer, then remove @Disabled")
+                |    fun part1() {
+                |        Assertions.assertEquals(0, dayWithInput.part1())
+                |    }
+                |
+                |    @Test
+                |    @Disabled("Fill in the answer, then remove @Disabled")
+                |    fun part2() {
+                |        Assertions.assertEquals(0, dayWithInput.part2())
+                |    }
+                |}
+                |""".trimMargin().replace("VALS", vals).replace("TESTS", tests)
+            }
         }
 
         val unlocksAt = ZonedDateTime.of(year, 12, day, 0, 0, 0, 0, aocZone)
         if (now.isBefore(unlocksAt)) {
             println("  Puzzle unlocks at $unlocksAt, so nothing was downloaded. Run newDay again after that.")
-            mainDir.resolve("example.txt").let { if (!it.exists()) it.writeText("") }
+            mainDir.resolve("example1.txt").let { if (!it.exists()) it.writeText("") }
+            writeTest()
             return@doLast
         }
 
@@ -150,15 +170,26 @@ tasks.register("newDay") {
             }
         }
 
-        writeIfMissing(mainDir.resolve("example.txt")) {
-            val html = fetch("")
-            val block = html?.let { Regex("<pre><code>(.*?)</code></pre>", RegexOption.DOT_MATCHES_ALL).find(it) }
-                ?.groupValues?.get(1)
-                ?.replace(Regex("<[^>]+>"), "")
-                ?.replace("&lt;", "<")?.replace("&gt;", ">")?.replace("&quot;", "\"")
-                ?.replace("&#39;", "'")?.replace("&amp;", "&")
-            if (block == null) println("  Couldn't find an example on the puzzle page, so example.txt is empty.")
-            block ?: ""
+        val html = fetch("")
+        val examples = html?.let { page ->
+            Regex("<pre><code>(.*?)</code></pre>", RegexOption.DOT_MATCHES_ALL).findAll(page)
+                .map { match ->
+                    match.groupValues[1]
+                        .replace(Regex("<[^>]+>"), "")
+                        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+                        .replace("&#39;", "'").replace("&amp;", "&")
+                        .trimEnd('\n')
+                }
+                .toList()
+        }.orEmpty()
+        if (examples.isEmpty()) {
+            println("  Couldn't find an example on the puzzle page, so example1.txt is empty.")
+            writeIfMissing(mainDir.resolve("example1.txt")) { "" }
+        } else {
+            println("  Found ${examples.size} example block(s) on the puzzle page.")
+            examples.forEachIndexed { i, block ->
+                writeIfMissing(mainDir.resolve("example${i + 1}.txt")) { block }
+            }
         }
 
         writeIfMissing(mainDir.resolve("input.txt")) {
@@ -167,5 +198,7 @@ tasks.register("newDay") {
                 null
             } else fetch("/input")
         }
+
+        writeTest()
     }
 }
