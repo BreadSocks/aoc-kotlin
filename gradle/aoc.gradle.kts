@@ -80,26 +80,81 @@ tasks.register("newDay") {
             |""".trimMargin()
         }
 
-        // One test per example file, in the style of the hand-written days: every example gets a
-        // part1ExampleN test (assert 0 for now), plus one part2 example test on example1 to rename.
-        // Delete or move tests to part2 once you know which examples belong to which part.
-        fun writeTest() {
+        // One dayWithExampleN and one test per example file, in the style of the hand-written days.
+        // Tests assert 0 until you fill in the answers. An example under the page's "Part Two" heading
+        // gets a part2 test, every other one a part1 test.
+        // If the test file already exists, only example files it doesn't mention yet are added, so a
+        // rerun after solving Part 1 adds the Part 2 examples and leaves your edits alone.
+        fun testFun(part: Int, k: Int, n: Int) = """
+            |    @Test
+            |    fun part${part}Example$k() {
+            |        Assertions.assertEquals(0, dayWithExample$n.part$part())
+            |    }
+            |""".trimMargin()
+
+        fun writeTest(parts: Map<Int, Int> = emptyMap()) {
             val count = generateSequence(1) { it + 1 }
                 .takeWhile { mainDir.resolve("example$it.txt").exists() }
                 .count()
-                .coerceAtLeast(1)
-            val vals = (1..count).joinToString("\n") {
-                "    val dayWithExample$it by lazy { $className(\"year$year/day$dd/example$it\") }"
+            val numbers = (1..count.coerceAtLeast(1)).toList()
+            fun partOf(n: Int) = parts[n] ?: 1
+            fun valLine(n: Int) = "    val dayWithExample$n by lazy { $className(\"year$year/day$dd/example$n\") }"
+
+            val testFile = testDir.resolve("${className}Test.kt")
+            val shown = testFile.relativeTo(rootDir)
+            if (testFile.exists() && testFile.length() > 0) {
+                var text = testFile.readText()
+                val missing = numbers.filter { !Regex("\\bdayWithExample$it\\b").containsMatchIn(text) }
+                if (missing.isEmpty()) {
+                    println("  exists   $shown")
+                    return
+                }
+                val nextK = (1..2).associateWith { p ->
+                    (Regex("fun part${p}Example(\\d+)\\(").findAll(text)
+                        .maxOfOrNull { it.groupValues[1].toInt() } ?: 0) + 1
+                }.toMutableMap()
+                val vals = missing.joinToString("") { valLine(it) + "\n" }
+                val tests = missing.joinToString("\n") { n ->
+                    val p = partOf(n)
+                    val k = nextK.getValue(p)
+                    nextK[p] = k + 1
+                    testFun(p, k, n)
+                }
+
+                // New vals go after the last dayWithExampleN, or at the top of the class.
+                val lastVal = Regex("^ *val dayWithExample\\d+ by lazy.*\\n", RegexOption.MULTILINE)
+                    .findAll(text).lastOrNull()
+                text = if (lastVal != null) {
+                    text.substring(0, lastVal.range.last + 1) + vals + text.substring(lastVal.range.last + 1)
+                } else {
+                    text.replaceFirst("class ${className}Test {\n", "class ${className}Test {\n\n$vals")
+                }
+
+                // New tests go just before the real-input part1() test, or at the end of the class.
+                val realTest = Regex("(^ *@Test\\n(?: *@Disabled.*\\n)?)? *fun part1\\(\\)", RegexOption.MULTILINE)
+                    .find(text)
+                if (realTest != null) {
+                    val at = realTest.range.first
+                    text = text.substring(0, at) + tests + "\n" + text.substring(at)
+                } else {
+                    val at = text.lastIndexOf('}')
+                    text = text.substring(0, at).trimEnd() + "\n\n" + tests + text.substring(at)
+                }
+                testFile.writeText(text)
+                println("  updated  $shown with tests for ${missing.joinToString { "example$it" }}")
+                return
             }
-            val tests = (1..count).joinToString("\n") {
-                """
-                |    @Test
-                |    fun part1Example$it() {
-                |        Assertions.assertEquals(0, dayWithExample$it.part1())
-                |    }
-                |""".trimMargin()
+
+            val counters = mutableMapOf(1 to 0, 2 to 0)
+            var tests = numbers.joinToString("\n") { n ->
+                val p = partOf(n)
+                counters[p] = counters.getValue(p) + 1
+                testFun(p, counters.getValue(p), n)
             }
-            writeIfMissing(testDir.resolve("${className}Test.kt")) {
+            // No Part 2 examples yet: a placeholder on example1 to replace later.
+            if (counters.getValue(2) == 0) tests += "\n" + testFun(2, 1, 1)
+
+            testFile.writeText(
                 """
                 |package $pkg
                 |
@@ -115,11 +170,6 @@ tasks.register("newDay") {
                 |
                 |TESTS
                 |    @Test
-                |    fun part2Example1() {
-                |        Assertions.assertEquals(0, dayWithExample1.part2())
-                |    }
-                |
-                |    @Test
                 |    @Disabled("Fill in the answer, then remove @Disabled")
                 |    fun part1() {
                 |        Assertions.assertEquals(0, dayWithInput.part1())
@@ -131,8 +181,11 @@ tasks.register("newDay") {
                 |        Assertions.assertEquals(0, dayWithInput.part2())
                 |    }
                 |}
-                |""".trimMargin().replace("VALS", vals).replace("TESTS", tests)
-            }
+                |""".trimMargin()
+                    .replace("VALS", numbers.joinToString("\n") { valLine(it) })
+                    .replace("TESTS", tests)
+            )
+            println("  created  $shown")
         }
 
         val unlocksAt = ZonedDateTime.of(year, 12, day, 0, 0, 0, 0, aocZone)
@@ -171,14 +224,18 @@ tasks.register("newDay") {
         }
 
         val html = fetch("")
+        // Part 2's text (and its examples) only shows once Part 1 is solved.
+        val part2Start = html?.indexOf("--- Part Two ---") ?: -1
         val examples = html?.let { page ->
             Regex("<pre><code>(.*?)</code></pre>", RegexOption.DOT_MATCHES_ALL).findAll(page)
                 .map { match ->
-                    match.groupValues[1]
+                    val text = match.groupValues[1]
                         .replace(Regex("<[^>]+>"), "")
                         .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
                         .replace("&#39;", "'").replace("&amp;", "&")
                         .trimEnd('\n')
+                    val part = if (part2Start >= 0 && match.range.first > part2Start) 2 else 1
+                    text to part
                 }
                 .toList()
         }.orEmpty()
@@ -186,8 +243,9 @@ tasks.register("newDay") {
             println("  Couldn't find an example on the puzzle page, so example1.txt is empty.")
             writeIfMissing(mainDir.resolve("example1.txt")) { "" }
         } else {
-            println("  Found ${examples.size} example block(s) on the puzzle page.")
-            examples.forEachIndexed { i, block ->
+            val inPart2 = examples.count { it.second == 2 }
+            println("  Found ${examples.size} example block(s) on the puzzle page ($inPart2 under Part Two).")
+            examples.forEachIndexed { i, (block, _) ->
                 writeIfMissing(mainDir.resolve("example${i + 1}.txt")) { block }
             }
         }
@@ -199,6 +257,6 @@ tasks.register("newDay") {
             } else fetch("/input")
         }
 
-        writeTest()
+        writeTest(examples.mapIndexed { i, (_, part) -> i + 1 to part }.toMap())
     }
 }

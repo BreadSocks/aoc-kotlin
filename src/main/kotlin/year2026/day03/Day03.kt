@@ -9,34 +9,30 @@ class Day03(filePath: String) {
     private val input = readInput(filePath).toGrid()
 
     fun part1(): Long {
-//        println("for for loop")
-//        for (y in 0 until input.height) {
-//            for (x in 0 until input.width) {
-//                println("${input[Point(y, x)]}")
-//            }
-//        }
-//        println("sequence loop")
-//        input.points.forEach { println(input[it]) }
-
-        return findSquares().size.toLong()
+        return findSquares()
     }
 
     fun part2(): Long {
-        return 0
+        return findSquares(true)
     }
 
-    private fun findSquares(): List<List<Point>> {
+    private fun findSquares(allowTilts: Boolean = false): Long {
+        val dyRange = if (allowTilts) 0 until input.height else 0..0
         return input.findAll('#').flatMap { topLeft ->
-            (1 until input.width).map { size ->
-                listOf(
-                    topLeft,
-                    topLeft + Point(size, 0),
-                    topLeft + Point(0, size),
-                    topLeft + Point(size, size)
-                )
+            (1 until input.width).flatMap { dx ->
+                dyRange.map { dy ->
+                    val side = Point(dx, dy)
+                    val across = Point(-side.y, side.x)
+                    listOf(
+                        topLeft,
+                        topLeft + side,
+                        topLeft + side + across,
+                        topLeft + across
+                    )
+                }
             }.filter { corners ->
                 corners.all { input[it] == '#' }
             }
-        }.toList()
+        }.toList().size.toLong()
     }
 }

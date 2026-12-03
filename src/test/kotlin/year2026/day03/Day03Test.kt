@@ -16,6 +16,14 @@ class Day03Test {
     val dayWithExample8 by lazy { Day03("year2026/day03/example8") }
     val dayWithExample9 by lazy { Day03("year2026/day03/example9") }
     val dayWithExample10 by lazy { Day03("year2026/day03/example10") }
+    val dayWithExample11 by lazy { Day03("year2026/day03/example11") }
+    val dayWithExample12 by lazy { Day03("year2026/day03/example12") }
+    val dayWithExample13 by lazy { Day03("year2026/day03/example13") }
+    val dayWithExample14 by lazy { Day03("year2026/day03/example14") }
+    val dayWithExample15 by lazy { Day03("year2026/day03/example15") }
+    val dayWithExample16 by lazy { Day03("year2026/day03/example16") }
+    val dayWithExample17 by lazy { Day03("year2026/day03/example17") }
+    val dayWithExample18 by lazy { Day03("year2026/day03/example18") }
 
     val dayWithInput by lazy { Day03("year2026/day03/input") }
 
@@ -70,13 +78,52 @@ class Day03Test {
     }
 
     @Test
-    fun part1() {
-        Assertions.assertEquals(0, dayWithInput.part1())
+    fun part2Example1() {
+        Assertions.assertEquals(1, dayWithExample11.part2())
     }
 
     @Test
-    @Disabled("Fill in the answer, then remove @Disabled")
+    fun part2Example2() {
+        Assertions.assertEquals(1, dayWithExample12.part2())
+    }
+
+    @Test
+    fun part2Example3() {
+        Assertions.assertEquals(1, dayWithExample13.part2())
+    }
+
+    @Test
+    fun part2Example4() {
+        Assertions.assertEquals(1, dayWithExample14.part2())
+    }
+
+    @Test
+    fun part2Example5() {
+        Assertions.assertEquals(6, dayWithExample15.part2())
+    }
+
+    @Test
+    fun part2Example6() {
+        Assertions.assertEquals(6, dayWithExample16.part2())
+    }
+
+    @Test
+    fun part2Example7() {
+        Assertions.assertEquals(5, dayWithExample17.part2())
+    }
+
+    @Test
+    fun part2Example8() {
+        Assertions.assertEquals(196, dayWithExample18.part2())
+    }
+
+    @Test
+    fun part1() {
+        Assertions.assertEquals(357, dayWithInput.part1())
+    }
+
+    @Test
     fun part2() {
-        Assertions.assertEquals(0, dayWithInput.part2())
+        Assertions.assertEquals(1588, dayWithInput.part2())
     }
 }
