@@ -109,6 +109,18 @@ tasks.register("newDay") {
                     println("  exists   $shown")
                     return
                 }
+                // A new day gets a part2Example1 placeholder on example1. Once real Part 2 examples
+                // arrive it goes, unless you've already given it an answer other than 0.
+                if (missing.any { partOf(it) == 2 } && partOf(1) == 1) {
+                    val placeholder = Regex(
+                        "^ *@Test\\n *fun part2Example1\\(\\) \\{\\n *Assertions\\.assertEquals\\(0L?, dayWithExample1\\.part2\\(\\)\\)\\n *\\}\\n\\n?",
+                        RegexOption.MULTILINE,
+                    )
+                    if (placeholder.containsMatchIn(text)) {
+                        text = placeholder.replaceFirst(text, "")
+                        println("  removed  the part2Example1 placeholder from $shown")
+                    }
+                }
                 val nextK = (1..2).associateWith { p ->
                     (Regex("fun part${p}Example(\\d+)\\(").findAll(text)
                         .maxOfOrNull { it.groupValues[1].toInt() } ?: 0) + 1
