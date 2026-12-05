@@ -2,6 +2,7 @@
 //
 //   ./gradlew newDay                      -> today's puzzle (US Eastern time, December only)
 //   ./gradlew newDay -Pyear=2026 -Pday=1  -> a specific puzzle
+//   ./gradlew newDay -Pexamples=1,3       -> use these code blocks (by page position) as examples
 //
 // Creates src/main/kotlin/yearYYYY/dayNN/{DayNN.kt, example1.txt, example2.txt, ..., input.txt}
 // and src/test/kotlin/yearYYYY/dayNN/DayNNTest.kt. Existing non-empty files are never overwritten,
@@ -9,7 +10,11 @@
 //
 // input.txt is downloaded with the session cookie from the gitignored `.aoc-session` file
 // in the project root (the value of the `session` cookie on adventofcode.com).
-// exampleN.txt is a best guess: one file per <pre><code> block on the puzzle page, in page order.
+// exampleN.txt is a best guess: one file per example block on the puzzle page, in page order.
+// A <pre><code> block counts as an example when the paragraph just before it says "for example"
+// or ends in "example:". Other blocks (worked answers, step-by-step explanations) are skipped and
+// listed in the output. If the rule gets it wrong, pick blocks by their position on the page:
+//   ./gradlew newDay -Pexamples=1,3
 // Part 2's examples only appear once Part 1 is solved, so rerun newDay then: existing files are kept
 // and the new blocks are added as the next numbers.
 
@@ -31,6 +36,7 @@ tasks.register("newDay") {
     val rootDir = layout.projectDirectory.asFile
     val yearProp = providers.gradleProperty("year")
     val dayProp = providers.gradleProperty("day")
+    val examplesProp = providers.gradleProperty("examples")
 
     doLast {
         val now = ZonedDateTime.now(aocZone)
@@ -238,14 +244,26 @@ tasks.register("newDay") {
         val html = fetch("")
         // Part 2's text (and its examples) only shows once Part 1 is solved.
         val part2Start = html?.indexOf("--- Part Two ---") ?: -1
+        fun plainText(htmlText: String) = htmlText
+            .replace(Regex("<[^>]+>"), "")
+            .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+            .replace("&#39;", "'").replace("&amp;", "&")
+        val examplesRule = Regex("for example|example:\\s*$", RegexOption.IGNORE_CASE)
+        val chosen = examplesProp.orNull?.split(',')?.map { it.trim().toInt() }?.toSet()
         val examples = html?.let { page ->
             Regex("<pre><code>(.*?)</code></pre>", RegexOption.DOT_MATCHES_ALL).findAll(page)
-                .map { match ->
-                    val text = match.groupValues[1]
-                        .replace(Regex("<[^>]+>"), "")
-                        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-                        .replace("&#39;", "'").replace("&amp;", "&")
-                        .trimEnd('\n')
+                .mapIndexedNotNull { i, match ->
+                    val position = i + 1
+                    val before = page.substring(0, match.range.first)
+                    val leadIn = before.lastIndexOf("<p>").takeIf { it >= 0 }
+                        ?.let { plainText(before.substring(it)).replace(Regex("\\s+"), " ").trim() }
+                        .orEmpty()
+                    val isExample = chosen?.contains(position) ?: examplesRule.containsMatchIn(leadIn)
+                    if (!isExample) {
+                        println("  skipped  code block $position, after \"${leadIn.takeLast(80)}\"")
+                        return@mapIndexedNotNull null
+                    }
+                    val text = plainText(match.groupValues[1]).trimEnd('\n')
                     val part = if (part2Start >= 0 && match.range.first > part2Start) 2 else 1
                     text to part
                 }
