@@ -2,6 +2,7 @@ package year2026.day05
 
 import product
 import readInputAsString
+import kotlin.text.ifEmpty
 
 class Day05(filePath: String) {
 
@@ -9,19 +10,11 @@ class Day05(filePath: String) {
 
     fun part1(): Long {
         val cartesianProduct = input.product(3)
-        print(cartesianProduct)
         val results = mutableMapOf<String, List<Types>>()
         cartesianProduct.forEach { product ->
             var number = "0"
             product.forEach { instruction ->
-                when (instruction) {
-                    Types.Backspace -> if (number != "0") number = number.dropLast(1).ifEmpty { "0" }
-                    is Types.Div -> number = number.toInt().div(instruction.divisor).toString()
-                    is Types.Mul -> number = number.toInt().times(instruction.factor).toString()
-                    is Types.Num -> if (number != "0") number += instruction.value else number = instruction.value.toString()
-                    Types.Oct -> number = number.toInt().toString(8)
-                    is Types.Replace -> number = number.replace(instruction.from, instruction.to)
-                }
+                number = click(number, instruction)
             }
             if (results[number] == null) {
                 results[number] = product
@@ -31,7 +24,31 @@ class Day05(filePath: String) {
     }
 
     fun part2(): Long {
-        return 0
+        val seen = mutableSetOf(0L)
+        val queue = ArrayDeque(listOf(0L))
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            input.forEach { instruction ->
+                val next = click(current.toString(), instruction).toLong()
+                if (next <= 9999 && seen.add(next)) {
+                    queue.add(next)
+                }
+            }
+        }
+        return seen.sum()
+    }
+
+    private fun click(number: String, instruction: Types) : String {
+        var number = number
+        when (instruction) {
+            Types.Backspace -> if (number != "0") number = number.dropLast(1).ifEmpty { "0" }
+            is Types.Div -> number = number.toInt().div(instruction.divisor).toString()
+            is Types.Mul -> number = number.toInt().times(instruction.factor).toString()
+            is Types.Num -> if (number != "0") number += instruction.value else number = instruction.value.toString()
+            Types.Oct -> number = number.toInt().toString(8)
+            is Types.Replace -> number = number.replace(instruction.from, instruction.to)
+        }
+        return number
     }
 
     private fun String.parseTypes(): List<Types> = Types.parseAll(this)

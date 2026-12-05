@@ -15,10 +15,10 @@ class Day05Test {
         Assertions.assertEquals(4268, dayWithExample1.part1())
     }
 
-    @Disabled("Fill in the answer, then remove @Disabled")
+
     @Test
     fun part2Example1() {
-        Assertions.assertEquals(0, dayWithExample1.part2())
+        Assertions.assertEquals(35332647, dayWithExample1.part2())
     }
 
     @Test
@@ -27,8 +27,7 @@ class Day05Test {
     }
 
     @Test
-    @Disabled("Fill in the answer, then remove @Disabled")
     fun part2() {
-        Assertions.assertEquals(0, dayWithInput.part2())
+        Assertions.assertEquals(41211994, dayWithInput.part2())
     }
 }
